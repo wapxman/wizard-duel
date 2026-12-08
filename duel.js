@@ -7,7 +7,7 @@ const W = 1920, H = 1080;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d'), UI = document.getElementById('ui');
 let scale = 1, offX = 0, offY = 0;
 function resize() {
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(1.5, window.devicePixelRatio || 1);
   cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
   cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
   scale = Math.min(cv.width / W, cv.height / H);
@@ -492,7 +492,7 @@ function icon(id, x, y, s, alpha = 1) {
 
 let last = performance.now(), T = 0;
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; T += dt;
   requestAnimationFrame(frame);
   try { update(dt); draw(); } catch (e) { console.log('frame', e && e.message); }
 }

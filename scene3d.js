@@ -26,16 +26,19 @@ const SPELL_ANIM = {
   rictusempra: 'cast1', expelliarmus: 'cast1', stupefy: 'heavy', accio: 'cast2', protego: 'shield', protego_maxima: 'area',
   finite: 'shield', episkey: 'heal', vulnera: 'heal', rest: 'heal',
 };
-const ANIM_SPEED = { cast1: 1.5, cast2: 1.5, heavy: 1.45, area: 1.6, shield: 1.5, heal: 1.4, hit: 1.25, die: 1.1, win: 1, idle: 1 };
-const RELEASE = { cast1: 0.42, cast2: 0.5, heavy: 0.62, area: 0.95, shield: 0.5, heal: 0.4 };
+const ANIM_SPEED = { cast1: 1.9, cast2: 1.9, heavy: 1.8, area: 2.0, shield: 1.9, heal: 1.8, hit: 1.5, die: 1.35, win: 1.15, idle: 1.25 };
+const RELEASE = { cast1: 0.33, cast2: 0.39, heavy: 0.5, area: 0.76, shield: 0.39, heal: 0.31 };
+// телефон: без теней и сглаживания, рендер в родном разрешении CSS — иначе не тянет 60 кадров
+const MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
 
 // ---------- рендерер ----------
 const canvas = document.getElementById('g3');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !MOBILE, powerPreference: 'high-performance' });
+const basePR = () => MOBILE ? 1 : Math.min(1.5, window.devicePixelRatio || 1);
+renderer.setPixelRatio(basePR());
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !MOBILE;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x150b26, 0.028);
@@ -51,7 +54,7 @@ function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false); canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
   composer.setSize(w, h);
-  bloom.resolution.set(Math.round(w / 2), Math.round(h / 2));
+  const bk = MOBILE ? 3 : 2; bloom.resolution.set(Math.round(w / bk), Math.round(h / bk));
   camera.aspect = w / h;
   // по ширине всегда видно обоих магов
   const halfW = 3.15, dist = 6.3;
@@ -153,7 +156,7 @@ scene.add(key);
 const rimL = new THREE.PointLight(0xff9a40, 18, 9, 2); rimL.position.set(-3.6, 2.6, -2.2); scene.add(rimL);
 const rimR = new THREE.PointLight(0x7a6bff, 18, 9, 2); rimR.position.set(3.6, 2.6, -2.2); scene.add(rimR);
 // пул «вспышек» — свет заклинаний (заранее в сцене, чтобы шейдеры не пересобирались)
-const FLASH = Array.from({ length: 4 }, () => { const l = new THREE.PointLight(0xffffff, 0, 6, 2); scene.add(l); return { l, t: 0, max: 1, peak: 0 }; });
+const FLASH = Array.from({ length: 2 }, () => { const l = new THREE.PointLight(0xffffff, 0, 6, 2); scene.add(l); return { l, t: 0, max: 1, peak: 0 }; });
 function flash(at, color, peak = 30, max = 0.5) {
   const f = FLASH.reduce((a, b) => (a.t / a.max > b.t / b.max || a.l.intensity < b.l.intensity) ? b : a, FLASH[0]);
   const free = FLASH.find(x => x.l.intensity <= 0.01) || f;
@@ -213,7 +216,9 @@ function buildArena() {
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 1.3, 12), stone); ped.position.y = 0.65; ped.castShadow = true; g.add(ped);
     const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.3, 0.38, 16, 1, true), brass); bowl.position.y = 1.49; g.add(bowl);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 8, 24), brass); rim.rotation.x = Math.PI / 2; rim.position.y = 1.68; g.add(rim);
-    const light = new THREE.PointLight(0xff8a30, 14, 10, 1.8); light.position.set(0, 2.3, 0.3); g.add(light);
+    // вместо точечного света (дорого на телефоне) — отблеск на полу
+    const light = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({ map: TEX.glow, color: new THREE.Color(1.1, 0.5, 0.15), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+    light.rotation.x = -Math.PI / 2; light.position.set(0, 0.02, 0); g.add(light);
     arena.add(g); BRAZIERS.push({ g, light, pos: new THREE.Vector3(sx * 5.6, 1.7, -2.6) });
   }
   // парящие свечи под потолком
@@ -283,6 +288,7 @@ class Fighter {
     const col = new THREE.Color(this.hero.color);
     this.disc = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: TEX.glow, color: col.clone().multiplyScalar(1.4), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
     this.disc.rotation.x = -Math.PI / 2; this.disc.position.y = 0.02; this.root.add(this.disc);
+    if (MOBILE) { const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: TEX.glow, color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false })); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.015; this.root.add(blob); }
     this.ringTex = this.ringTex || canvasTex(512, 512, (g, w) => { g.translate(256, 256); g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, 230, 0, 7); g.stroke();
       g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 200, 0, 7); g.stroke(); g.font = 'bold 30px Georgia'; g.textAlign = 'center';
       for (let i = 0; i < 16; i++) { g.save(); g.rotate(i / 16 * Math.PI * 2); g.fillText('ᚠᚱᛟᛗᚨᛉᛁᚷᚹᚺᚾᛃᛇᛈᛊᛏ'[i], 0, -208); g.restore(); } });
@@ -319,7 +325,7 @@ class Fighter {
     a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = once;
     a.timeScale = (ANIM_SPEED[name] || 1) * (o.speed || 1);
     a.enabled = true; a.setEffectiveWeight(1);
-    if (this.cur && this.cur !== a) a.crossFadeFrom(this.cur, o.fade ?? 0.18, false); else a.fadeIn(o.fade ?? 0.18);
+    if (this.cur && this.cur !== a) a.crossFadeFrom(this.cur, o.fade ?? 0.12, false); else a.fadeIn(o.fade ?? 0.12);
     a.play(); this.cur = a; this.curName = name;
     return a.getClip().duration / a.timeScale;
   }
@@ -327,7 +333,7 @@ class Fighter {
   chest(out = new THREE.Vector3()) { this.world('Spine2', out); return out; }
   tip(out = new THREE.Vector3()) { if (this.wandOn) return this.wand.tip.getWorldPosition(out); return this.world('RightHand', out); }
   update(dt, T, p, turn) {
-    this.mixer.update(dt * (this.st.chill ? 0.3 : 1) * (this.st.stunned ? 0.6 : 1));
+    this.mixer.update(dt * (this.st.chill ? 0.7 : 1) * (this.st.stunned ? 0.85 : 1));
     const col = this.hero.color, col2 = this.hero.color2;
     const active = turn && !this.dead;
     // диск и кольцо рун
@@ -343,7 +349,7 @@ class Fighter {
       if (!this.dead && Math.random() < 0.7) { const wp = w.s.getWorldPosition(new THREE.Vector3()); emit({ x: wp.x, y: wp.y, z: wp.z, vx: rnd(0.1), vy: 0.15, vz: rnd(0.1), life: 0.55, size: 0.09, color: i === 1 ? col2 : col, glow: 2.2 }); }
     });
     // фирменная аура
-    this.emitAcc += dt * (active ? 60 : 32);
+    this.emitAcc += dt * (active ? 60 : 32) * (MOBILE ? 0.6 : 1);
     const st = this.hero.style, base = this.root.position;
     while (this.emitAcc > 1 && !this.dead) {
       this.emitAcc -= 1;
@@ -355,7 +361,7 @@ class Fighter {
       else if (st === 'runes') { const a = Math.random() * 6.28;
         emit({ x: base.x + Math.cos(a) * 0.95, y: 0.06, z: base.z + Math.sin(a) * 0.95, vx: -Math.cos(a) * 0.25, vy: 0.55 + Math.random() * 0.5, vz: -Math.sin(a) * 0.25, life: 1.1, size: 0.09, color: Math.random() < 0.6 ? col2 : col, glow: 2.6, sys: Math.random() < 0.25 ? 'star' : 'glow' }); }
       else { const a = Math.random() * 6.28, r = Math.random() * 0.6;
-        emit({ x: base.x + Math.cos(a) * r, y: 0.1 + Math.random() * 0.4, z: base.z + Math.sin(a) * r, vx: rnd(0.15), vy: 0.25 + Math.random() * 0.25, vz: rnd(0.15), life: 1.4, size: 0.34, color: '#5a1a7a', color2: '#140620', glow: 0.9, grow: 1, fade: 2 });
+        emit({ x: base.x + Math.cos(a) * r, y: 0.1 + Math.random() * 0.4, z: base.z + Math.sin(a) * r, vx: rnd(0.15), vy: 0.25 + Math.random() * 0.25, vz: rnd(0.15), life: 1.2, size: 0.26, color: '#5a1a7a', color2: '#140620', glow: 0.9, grow: 1, fade: 2 });
         if (Math.random() < 0.35) emit({ x: base.x + rnd(0.5), y: 0.3 + Math.random() * 1.6, z: base.z + rnd(0.5), vy: 0.3, life: 0.9, size: 0.08, color: col2, glow: 3, sys: 'star', fade: 2 }); }
     }
     // огонёк на палочке и искры
@@ -519,7 +525,7 @@ const Q = { high: true, auto: !/hq=1/.test(location.search), acc: 0, n: 0 };
 const motes = [];
 function ambient(dt) {
   for (const b of BRAZIERS) {           // огонь в жаровнях
-    b.light.intensity = 12 + Math.sin(T * 13 + b.pos.x) * 2.5 + Math.random() * 2;
+    b.light.material.opacity = 0.75 + Math.sin(T * 13 + b.pos.x) * 0.12 + Math.random() * 0.1;
     for (let i = 0; i < 3; i++) emit({ x: b.pos.x + rnd(0.35), y: b.pos.y, z: b.pos.z + rnd(0.35), vx: rnd(0.15), vy: 1.3 + Math.random() * 1.2, vz: rnd(0.15), life: 0.6, size: 0.42, color: '#ffd070', color2: '#ff3a00', g: -0.6, glow: 2.2, grow: -0.6 });
     if (Math.random() < 0.15) emit({ x: b.pos.x, y: b.pos.y + 0.4, z: b.pos.z, vx: rnd(0.4), vy: 1.6, vz: rnd(0.4), life: 1.6, size: 0.05, color: '#ffd27a', glow: 3 });
   }
@@ -529,7 +535,7 @@ function ambient(dt) {
 }
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; T += dt;
   if (!ready) return;
   try {
     const G = window.S3.getState ? window.S3.getState() : null;
@@ -544,7 +550,7 @@ function loop(now) {
     if (Q.high) composer.render(dt); else renderer.render(scene, camera);
     // авто-экономия: если долго меньше ~28 кадров/с — выключаем свечение и тени
     Q.acc += dt; Q.n++;
-    if (Q.acc > 4) { const fps = Q.n / Q.acc; Q.acc = 0; Q.n = 0; if (fps < 28 && Q.high && Q.auto) { S3.setQuality(false); console.log('quality low, fps', fps.toFixed(1)); } }
+    if (Q.acc > 2.5) { const fps = Q.n / Q.acc; Q.fps = fps; Q.acc = 0; Q.n = 0; if (fps < 40 && Q.high && Q.auto && T > 6) { S3.setQuality(false); Q.auto = true; console.log('quality low, fps', fps.toFixed(1)); } }
   } catch (e) { console.log('3d', e && e.stack); }
 }
 
@@ -552,6 +558,8 @@ function loop(now) {
 const S3 = {
   HEROES, HERO_IDS, ready: false,
   getState: null,
+  get fps() { return Q.fps || 0; },
+  MOBILE,
   async preload(ids) { await Promise.all(ids.map(loadHero)); },
   async setFighters(ids) {
     const gl = await Promise.all(ids.map(loadHero));
@@ -600,8 +608,8 @@ const S3 = {
   die(side) { const f = F[side]; if (!f || f.dead) return; f.play('die', { fade: 0.15 }); f.dead = true; },
   win(side) { const f = F[side]; if (!f || f.dead) return; f.won = true; f.play('win', { fade: 0.4 }); CAM.mode = 'win'; CAM.focus = f; CAM.orbit = 0; },
   setQuality(high) {
-    Q.high = high; Q.auto = false; renderer.toneMappingExposure = high ? 1.15 : 1.45; renderer.setPixelRatio(high ? Math.min(1.5, window.devicePixelRatio || 1) : 1);
-    renderer.shadowMap.enabled = high; scene.traverse(o => { if (o.material && o.material.needsUpdate !== undefined && o.isMesh) o.material.needsUpdate = true; });
+    Q.high = high; Q.auto = false; renderer.toneMappingExposure = high ? 1.15 : 1.45; renderer.setPixelRatio(high ? basePR() : (MOBILE ? 0.85 : 1));
+    renderer.shadowMap.enabled = high && !MOBILE; scene.traverse(o => { if (o.material && o.material.needsUpdate !== undefined && o.isMesh) o.material.needsUpdate = true; });
     resize();
   },
   snap(w = 640) { if (Q.high) composer.render(0.016); else renderer.render(scene, camera); const c = document.createElement('canvas'); c.width = w; c.height = Math.round(w * canvas.height / canvas.width); c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.8); },
