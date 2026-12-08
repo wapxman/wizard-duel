@@ -2,7 +2,7 @@
 // Голос: Android (мост window.Voice → window.onSpeech) или браузер (Web Speech API). Нечёткое сравнение ru/lat.
 const VOICE_KEYS = {
   diffindo: ['diffindo', 'difindo'], reducto: ['reducto'], confringo: ['confringo'], protego: ['protego'],
-  stupefy: ['stupefy', 'stupefai'], rest: ['otdih', 'propusk', 'vosstanovlenie', 'pas'],
+  stupefy: ['stupefy', 'stupefai'], rest: ['rest', 'otdih', 'propusk', 'vosstanovlenie', 'pas'],
 };
 const RU2LAT = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'i', к: 'k', л: 'l', м: 'm',
   н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 's', ч: 'ch', ш: 'sh', щ: 'sh', ы: 'i', э: 'e',
@@ -30,7 +30,7 @@ function matchSpell(phrase) {
       if (!best || sc > best.score) best = { id, score: sc };
     }
   }
-  return best && best.score >= 0.7 ? best : null;
+  return best && best.score >= 0.75 ? best : null;
 }
 
 const VOICE = { onPhrase: null, listening: false, level: 0, heard: '', heardT: 0 };

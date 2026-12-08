@@ -77,7 +77,7 @@
     } else if (sp.type === 'shield') {
       me.shield = R.shield;
     } else if (sp.type === 'rest') {
-      me.mp = Math.min(R.mp, me.mp + R.restBonus);
+      const before = me.mp; me.mp = Math.max(me.mp, Math.min(R.mp, me.mp + R.restBonus)); cast.gain = me.mp - before;
     }
     ev.push(cast);
     g.seq++;

@@ -94,7 +94,7 @@ function castFx(e) {
   FX.push({ type: 'title', text: sp.en, color: sp.color, t: 0, max: 1.3, side: a });
   burst(WAND[a].x, WAND[a].y, sp.color, 30, 6, 0.6, 5, 0, 0);
   if (sp.type === 'shield') { SFX.shield(); burst(BODY[a].x, BODY[a].y, '#8fd6ff', 80, 9, 1, 5, 0, 0); return; }
-  if (sp.type === 'rest') { SFX.rest(); for (let i = 0; i < 60; i++) P.push({ x: BODY[a].x + (Math.random() - .5) * 200, y: 980, vx: (Math.random() - .5), vy: -3 - Math.random() * 4, life: 1.6, max: 1.6, color: Math.random() < .5 ? '#6dffb0' : '#4fb8ff', size: 5, g: 0 }); floatText(BODY[a].x, 380, '+20 MP', '#6dd0ff'); return; }
+  if (sp.type === 'rest') { SFX.rest(); for (let i = 0; i < 60; i++) P.push({ x: BODY[a].x + (Math.random() - .5) * 200, y: 980, vx: (Math.random() - .5), vy: -3 - Math.random() * 4, life: 1.6, max: 1.6, color: Math.random() < .5 ? '#6dffb0' : '#4fb8ff', size: 5, g: 0 }); floatText(BODY[a].x, 380, e.gain > 0 ? '+' + e.gain + ' MP' : 'Мана уже полная', '#6dd0ff', e.gain > 0 ? 64 : 48); return; }
   const speed = e.spell === 'confringo' ? 0.65 : e.spell === 'diffindo' ? 0.3 : e.spell === 'stupefy' ? 0.22 : 0.45;
   FX.push({ type: 'bolt', spell: e.spell, from: a, to: b, t: 0, max: speed, ev: e });
 }
