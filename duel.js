@@ -27,7 +27,7 @@ const S = {
   screen: 'menu', mode: null,
   you: 0, names: ['Маг', 'Соперник'], g: null,
   ws: null, code: '', err: '',
-  pose: [{ k: 'idle', t: 0 }, { k: 'idle', t: 0 }], flash: [0, 0],
+  pose: [{ k: 'idle', t: 0 }, { k: 'idle', t: 0 }], flash: [0, 0], anim: null,
   shake: 0, banner: null, castLock: -1,
   test: localStorage.getItem('duel_test') === '1',
   tts: localStorage.getItem('duel_tts') !== '0',
@@ -142,7 +142,7 @@ function showEvents(evs) {
       if (e.who === S.you) { S.castLock = -1; banner(`${SP[e.spell].ru} перезаряжается: ещё ${e.left} ход${e.left === 1 ? '' : 'а'}`, '#c9c9c9', 2.2); SND.fizzle(); }
     } else if (e.e === 'burn') {
       const b = BODY[e.who]; SND.burnTick(); burst(b.x, b.y + 120, '#ff8a2a', 60, 6, 1, 8, 4, -0.05);
-      floatText(b.x, b.y - 260, '−' + e.dmg + ' 🔥', '#ffae4a', 58); S.flash[e.who] = 0.4; S.pose[e.who] = { k: 'hurt', t: 0.4 };
+      floatText(b.x, b.y - 260, '−' + e.dmg + ' 🔥', '#ffae4a', 58); S.flash[e.who] = 0.4; setPose(e.who, 'hurt', 0.4);
     } else if (e.e === 'noregen') { if (e.who === S.you) banner('Обезоружен — мана в этот ход не пришла', '#ff8a8a', 2); floatText(BODY[e.who].x, 360, 'Без маны', '#ff8a8a', 44); }
     else if (e.e === 'skip') { banner((e.who === S.you ? 'Вы оглушены' : 'Соперник оглушён') + ' — пропуск хода', '#c04bff', 2.2); }
     else if (e.e === 'timeout') { banner('Время вышло! Ход переходит', '#ffb0b0', 1.8); }
@@ -156,7 +156,7 @@ function castFx(e) {
   const sp = SP[e.spell], a = e.who, b = 1 - a, id = e.spell;
   if (a !== S.you && S.mode !== 'online') speak(sp.ru + '!', a);
   if (S.mode !== 'online') S.said[a] = { text: sp.ru + '!', t: 2.2, spell: true };
-  S.pose[a] = { k: 'cast', t: 0.8 }; updateAnchors();
+  setPose(a, 'cast', 0.8); updateAnchors();
   FX.push({ type: 'title', text: sp.en, color: sp.color, t: 0, max: 1.4 });
   burst(WAND[a].x, WAND[a].y, sp.color, 34, 6, 0.6, 5, 0, 0);
   (SND.launch[id] || SND.launch.reducto)();
@@ -203,7 +203,7 @@ function impact(f) {
   const k = Math.min(1.6, e.dmg / 35);
   if (e.dmg > 0) {
     (SND.hit[id] || SND.hit.reducto)();
-    S.shake = Math.max(S.shake, 8 + k * 26); S.pose[b] = { k: 'hurt', t: 0.65 }; S.flash[b] = 0.5;
+    S.shake = Math.max(S.shake, 8 + k * 26); setPose(b, 'hurt', 0.65); S.flash[b] = 0.5;
     floatText(x, y - 220, '−' + e.dmg + (e.shatter ? ' РАСКОЛ!' : ''), e.shatter ? '#9fe6ff' : '#ff6b6b', 70 + k * 36);
   } else if (!e.blocked) (SND.hit[id] || (() => {}))();
   switch (id) {
@@ -225,7 +225,7 @@ function impact(f) {
 
 function reflectHit(f) {
   const x = BODY[f.to].x, y = BODY[f.to].y - 60;
-  SND.hit.reducto(); burst(x, y, '#ffe27a', 90, 11, 1, 6); S.pose[f.to] = { k: 'hurt', t: 0.5 }; S.flash[f.to] = 0.4;
+  SND.hit.reducto(); burst(x, y, '#ffe27a', 90, 11, 1, 6); setPose(f.to, 'hurt', 0.5); S.flash[f.to] = 0.4;
   floatText(x, y - 220, '−' + f.ev.reflectHit + ' отражено', '#ffe27a', 56); S.shake = Math.max(S.shake, 12);
 }
 
@@ -313,7 +313,7 @@ function connect(after) {
 
 function startDuelScreen() {
   S.screen = 'duel'; S.overShown = false; S.rematchWant = [false, false]; S.oppLeft = false; S.castLock = -1;
-  S.pose = [{ k: 'idle', t: 0 }, { k: 'idle', t: 0 }]; S.flash = [0, 0]; S.said = [null, null]; P.length = 0; FX.length = 0;
+  S.pose = [{ k: 'idle', t: 0 }, { k: 'idle', t: 0 }]; S.flash = [0, 0]; S.anim = [newAnim(), newAnim()]; S.said = [null, null]; P.length = 0; FX.length = 0;
   UI.innerHTML = ''; S.talk = [0, 0]; S.listening = false;
   if (S.mode === 'online') { try { window.Voice && window.Voice.stop(); } catch (e) {} LIVE.start().then(okk => { if (!okk) banner('Разрешите микрофон для игры голосом', '#ff8a8a', 3); }); }
   else startVoice();
@@ -454,7 +454,8 @@ function update(dt) {
   micByTurn();
   if (S.mode === 'online' && S.g && !S.g.over) { S.g.turnLeft = Math.max(0, S.g.turnLeft - dt); S.g.matchLeft = Math.max(0, S.g.matchLeft - dt); }
   botUpdate(dt);
-  for (const p of S.pose) if (p.t > 0) { p.t -= dt; if (p.t <= 0) p.k = 'idle'; }
+  S.pose.forEach((p, i) => { if (p.t > 0) { p.t -= dt; if (p.t <= 0) setPose(i, 'idle', 0); } });
+  if (S.anim) for (const a of S.anim) { a.fade = Math.max(0, a.fade - dt * 5); a.lunge = Math.max(0, a.lunge - dt / 0.75); a.recoil = Math.max(0, a.recoil - dt / 0.55); }
   for (const i of [0, 1]) { S.flash[i] = Math.max(0, S.flash[i] - dt); S.talk[i] = Math.max(0, (S.talk[i] || 0) - dt); if (S.said[i]) { S.said[i].t -= dt; if (S.said[i].t <= 0) S.said[i] = null; } }
   S.shake = Math.max(0, S.shake - dt * 60); S.whiteout = Math.max(0, S.whiteout - dt);
   if (S.banner) { S.banner.t += dt; if (S.banner.t > S.banner.max) S.banner = null; }
@@ -504,6 +505,7 @@ function draw() {
   const sx = (Math.random() - .5) * S.shake, sy = (Math.random() - .5) * S.shake;
   ctx.setTransform(scale, 0, 0, scale, offX + sx * scale, offY + sy * scale);
   if (ok('arena_bg')) ctx.drawImage(IMG.arena_bg, 0, 0, W, H); else { ctx.fillStyle = '#2a1840'; ctx.fillRect(0, 0, W, H); }
+  drawArenaLife();
   if (S.screen !== 'duel' || !S.g) { ctx.fillStyle = 'rgba(8,4,20,.55)'; ctx.fillRect(0, 0, W, H); drawIdleWizards(); drawParticles(); return; }
   const g = S.g;
   for (const side of [0, 1]) drawWizard(side, g);
@@ -514,9 +516,38 @@ function draw() {
   drawHUD(g);
 }
 
+// живой зал: мерцают свечи, горят чаши, пульсирует круг, искрится витраж, летает пыль
+const MOTES = Array.from({ length: 46 }, () => ({ x: Math.random() * W, y: Math.random() * 700, s: 1 + Math.random() * 2.5, v: 0.1 + Math.random() * 0.3, ph: Math.random() * 6 }));
+function flick(i, sp = 9) { return 0.55 + 0.25 * Math.sin(T * sp + i * 1.7) + 0.2 * Math.sin(T * sp * 2.3 + i * 4.1); }
+function glow(x, y, r, rgb, a) {
+  const g2 = ctx.createRadialGradient(x, y, 0, x, y, r); g2.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); g2.addColorStop(1, 'rgba(' + rgb + ',0)');
+  ctx.fillStyle = g2; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+}
+function drawArenaLife() {
+  const L = window.ARENA_LIGHTS; if (!L) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  L.candles.forEach((c, i) => glow(c.x, c.y + Math.sin(T * 0.8 + i) * 1.5, 26, '255,200,110', 0.32 * flick(i)));
+  L.fires.forEach((f, i) => {
+    glow(f.x, f.y, 190, '255,140,40', 0.26 * flick(i, 6));
+    if (Math.random() < 0.9) P.push({ x: f.x + (Math.random() - .5) * 70, y: f.y + 20, vx: (Math.random() - .5) * 0.8, vy: -1.6 - Math.random() * 2, life: 0.7, max: 0.7, color: Math.random() < .5 ? '#ffb347' : '#ff5a1a', size: 6 + Math.random() * 8, g: -0.03, fire: 1 });
+    if (Math.random() < 0.08) P.push({ x: f.x + (Math.random() - .5) * 40, y: f.y - 20, vx: (Math.random() - .5) * 1.5, vy: -2.5, life: 1.6, max: 1.6, color: '#ffd27a', size: 2, g: 0.01 });
+  });
+  const c = L.circle; ctx.save(); ctx.translate(c.x, c.y); ctx.scale(1, 0.26);
+  glow(0, 0, 560, '255,190,80', 0.1 + 0.07 * Math.sin(T * 1.6));
+  for (let i = 0; i < 10; i++) { const a = T * 0.35 + i * 0.628; ctx.fillStyle = 'rgba(255,230,150,' + (0.55 + 0.4 * Math.sin(T * 3 + i)) + ')'; ctx.beginPath(); ctx.arc(Math.cos(a) * 470, Math.sin(a) * 470, 9, 0, 7); ctx.fill(); }
+  ctx.restore();
+  glow(L.glass.x, L.glass.y, 260, '170,120,255', 0.07 + 0.05 * Math.sin(T * 0.9));
+  glow(L.orb.x, L.orb.y, 60, '210,120,255', 0.35 + 0.25 * Math.sin(T * 2.4));
+  for (const m of MOTES) {
+    m.y -= m.v; m.x += Math.sin(T * 0.5 + m.ph) * 0.25; if (m.y < -10) { m.y = 720; m.x = Math.random() * W; }
+    ctx.fillStyle = 'rgba(255,235,190,' + (0.25 + 0.25 * Math.sin(T * 2 + m.ph)) + ')'; ctx.beginPath(); ctx.arc(m.x, m.y, m.s, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawIdleWizards() {
   ctx.globalAlpha = 0.9;
-  for (const side of [0, 1]) { const n = side ? 'green_idle' : 'red_idle', R = spriteRect(n, side); if (ok(n)) ctx.drawImage(IMG[n], R.x, R.y + Math.sin(T * 2 + side) * 4, R.w, R.h); }
+  for (const side of [0, 1]) { const n = side ? 'green_idle' : 'red_idle', R = spriteRect(n, side); if (ok(n)) drawLiving(IMG[n], R.x, R.y, R.w, R.h, side); }
   ctx.globalAlpha = 1;
   if (Math.random() < 0.3) P.push({ x: Math.random() * W, y: H, vx: 0, vy: -1 - Math.random() * 2, life: 3, max: 3, color: Math.random() < .5 ? '#ffd45a' : '#b48cff', size: 3, g: 0 });
 }
@@ -538,26 +569,73 @@ function updateAnchors() {
   }
 }
 
+// ---------- «живые» маги: спрайт режется на полоски, каждая чуть сдвигается ----------
+function newAnim() { return { prev: null, fade: 0, lunge: 0, recoil: 0 }; }
+function poseName(side) {
+  const base = side === 0 ? 'red' : 'green', k = S.pose[side].k;
+  const n = base + '_' + (k === 'cast' ? 'cast' : k === 'hurt' ? 'hurt' : 'idle');
+  return ok(n) ? n : base + '_idle';
+}
+function setPose(side, k, t) {
+  if (!S.anim) S.anim = [newAnim(), newAnim()];
+  const a = S.anim[side], before = poseName(side);
+  S.pose[side] = { k, t };
+  if (poseName(side) !== before) { a.prev = before; a.fade = 1; }
+  if (k === 'cast') a.lunge = 1;
+  if (k === 'hurt') a.recoil = 1;
+}
+// дыхание, покачивание корпуса от ног, кивок головы, колыхание подола
+function drawLiving(src, x, y, w, h, side, opt = {}) {
+  const N = 36, sw = src.width, shh = src.height;
+  const breath = Math.sin(T * 1.9 + side * 1.3), sway = Math.sin(T * 1.05 + side * 2.1);
+  const k = opt.calm ? 0.5 : 1;
+  const sy = 1 + 0.013 * breath * k, top = y + h * (1 - sy);
+  for (let i = 0; i < N; i++) {
+    const t0 = i / N;
+    let dx = 7 * k * sway * Math.pow(1 - t0, 1.7);
+    if (t0 < 0.2) dx += 2.5 * k * Math.sin(T * 2.6 + side);
+    if (t0 > 0.58) dx += 6 * k * Math.sin(T * 4.2 + t0 * 13 + side * 3) * ((t0 - 0.58) / 0.42);
+    if (opt.laugh) dx += Math.sin(T * 40 + t0 * 6) * 3 * (1 - t0);
+    ctx.drawImage(src, 0, t0 * shh, sw, shh / N + 0.6, x + dx, top + t0 * h * sy, w, h * sy / N + 1.2);
+  }
+}
+
 function drawWizard(side, g) {
-  const p = g.players[side], pose = S.pose[side];
-  const base = side === 0 ? 'red' : 'green';
-  let name = base + '_' + (pose.k === 'cast' ? 'cast' : pose.k === 'hurt' ? 'hurt' : 'idle');
-  if (!ok(name)) name = base + '_idle';
+  const p = g.players[side], A = S.anim ? S.anim[side] : newAnim();
+  const name = poseName(side);
   const R = spriteRect(name, side), x = R.x, y = R.y, w = R.w, hh = R.h;
-  const dead = p.hp <= 0;
+  const dead = p.hp <= 0, dir = side === 0 ? 1 : -1;
+  ctx.save(); ctx.fillStyle = 'rgba(10,4,20,.45)'; ctx.beginPath();            // тень на полу дышит вместе с магом
+  ctx.ellipse(BODY[side].x + dir * 10, 1028, 170 + Math.sin(T * 1.9 + side * 1.3) * 6, 26, 0, 0, 7); ctx.fill(); ctx.restore();
+  if (g.turn === side && !g.over && !dead) {                                     // аура хода
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const gr = ctx.createRadialGradient(BODY[side].x, BODY[side].y, 60, BODY[side].x, BODY[side].y, 380);
+    gr.addColorStop(0, side === 0 ? 'rgba(255,150,60,.22)' : 'rgba(80,255,150,.2)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = 0.75 + Math.sin(T * 4) * 0.25; ctx.fillStyle = gr; ctx.fillRect(BODY[side].x - 380, BODY[side].y - 380, 760, 760); ctx.restore();
+  }
   ctx.save();
-  let bob = Math.sin(T * 2.2 + side) * 5;
-  if (p.weak && !dead) bob += Math.abs(Math.sin(T * 14)) * -8;          // трясётся от смеха
-  if (pose.k === 'hurt') ctx.translate(side === 0 ? -14 : 14, 0);
+  let bob = 0;
+  if (p.weak && !dead) bob += Math.abs(Math.sin(T * 14)) * -8;                  // трясётся от смеха
+  const lunge = A.lunge > 0 ? Math.sin((1 - A.lunge) * Math.PI) * 42 : 0;       // выпад при заклинании
+  const recoil = A.recoil > 0 ? Math.sin(A.recoil * Math.PI) * 34 : 0;          // отшатывание от удара
+  ctx.translate(dir * (lunge - recoil), 0);
   if ((p.stunned || p.chill) && !dead) { ctx.translate(x + w / 2, y + hh); ctx.rotate(Math.sin(T * (p.chill ? 30 : 3)) * (p.chill ? 0.006 : 0.05)); ctx.translate(-(x + w / 2), -(y + hh)); }
   if (dead) { ctx.translate(x + w / 2, y + hh); ctx.rotate((side === 0 ? -1 : 1) * 1.25); ctx.translate(-(x + w / 2), -(y + hh)); ctx.globalAlpha = 0.85; }
-  if (g.turn === side && !g.over) { ctx.shadowColor = side === 0 ? '#ff9a3a' : '#5dff9a'; ctx.shadowBlur = 40 + Math.sin(T * 5) * 12; }
   if (ok(name)) {
-    ctx.drawImage(IMG[name], x, y + bob, w, hh);
-    ctx.shadowBlur = 0;
-    if (p.chill) ctx.drawImage(tinted(IMG[name], w, hh, '#8fe3ff', 0.45 + Math.sin(T * 3) * 0.05), x, y + bob, w, hh);
-    if (p.burn > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(tinted(IMG[name], w, hh, '#ff6a1a', 0.18 + Math.sin(T * 12) * 0.06), x, y + bob, w, hh); ctx.globalCompositeOperation = 'source-over'; }
-    if (S.flash[side] > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(tinted(IMG[name], w, hh, '#ffffff', Math.min(0.8, S.flash[side] * 1.6)), x, y + bob, w, hh); ctx.globalCompositeOperation = 'source-over'; }
+    const opt = { calm: p.chill > 0 || dead, laugh: p.weak && !dead };
+    drawLiving(IMG[name], x, y + bob, w, hh, side, opt);
+    if (A.prev && A.fade > 0 && ok(A.prev)) {                                     // плавная смена позы
+      const PR = spriteRect(A.prev, side); ctx.save(); ctx.globalAlpha *= A.fade; drawLiving(IMG[A.prev], PR.x, PR.y + bob, PR.w, PR.h, side, opt); ctx.restore();
+    }
+    if (p.chill) drawLiving(tinted(IMG[name], w, hh, '#8fe3ff', 0.45 + Math.sin(T * 3) * 0.05), x, y + bob, w, hh, side, opt);
+    if (p.burn > 0) { ctx.globalCompositeOperation = 'lighter'; drawLiving(tinted(IMG[name], w, hh, '#ff6a1a', 0.18 + Math.sin(T * 12) * 0.06), x, y + bob, w, hh, side, opt); ctx.globalCompositeOperation = 'source-over'; }
+    if (S.flash[side] > 0) { ctx.globalCompositeOperation = 'lighter'; drawLiving(tinted(IMG[name], w, hh, '#ffffff', Math.min(0.8, S.flash[side] * 1.6)), x, y + bob, w, hh, side, opt); ctx.globalCompositeOperation = 'source-over'; }
+    if (!dead && !p.disarmed) {                                                    // огонёк на кончике палочки
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; const tp = WAND[side], r = 16 + Math.sin(T * 7 + side) * 5, tx = tp.x - dir * (lunge - recoil);
+      const gw = ctx.createRadialGradient(tx, tp.y, 0, tx, tp.y, r * 2.5); gw.addColorStop(0, '#fffbe0');
+      gw.addColorStop(0.4, side ? 'rgba(120,255,170,.7)' : 'rgba(255,190,90,.7)'); gw.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = gw; ctx.beginPath(); ctx.arc(tx, tp.y, r * 2.5, 0, 7); ctx.fill(); ctx.restore();
+    }
   }
   ctx.restore();
   if (p.chill) { // сосульки у ног
