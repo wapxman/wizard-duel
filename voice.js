@@ -1,8 +1,12 @@
 'use strict';
 // Голос: Android (мост window.Voice → window.onSpeech) или браузер (Web Speech API). Нечёткое сравнение ru/lat.
 const VOICE_KEYS = {
-  diffindo: ['diffindo', 'difindo'], reducto: ['reducto'], confringo: ['confringo'], protego: ['protego'],
-  stupefy: ['stupefy', 'stupefai'], rest: ['rest', 'otdih', 'propusk', 'vosstanovlenie', 'pas'],
+  diffindo: ['diffindo', 'difindo'], reducto: ['reducto'], confringo: ['confringo'], bombarda: ['bombarda'],
+  incendio: ['incendio', 'insendio'], glacius: ['glacius', 'glasius', 'glatsius'], rictusempra: ['rictusempra', 'riktusempra'],
+  expelliarmus: ['expelliarmus', 'ekspeliarmus'], accio: ['accio', 'aksio', 'akcio'], stupefy: ['stupefy', 'stupefai'],
+  protego: ['protego'], protego_maxima: ['protego maxima', 'protego maksima'], finite: ['finite', 'finite incantatem'],
+  episkey: ['episkey', 'episkei'], vulnera: ['vulnera sanentur', 'vulnera'],
+  rest: ['rest', 'otdih', 'propusk', 'vosstanovlenie', 'pas'],
 };
 const RU2LAT = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'i', к: 'k', л: 'l', м: 'm',
   н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 's', ч: 'ch', ш: 'sh', щ: 'sh', ы: 'i', э: 'e',
@@ -23,11 +27,12 @@ function matchSpell(phrase) {
   const words = normSpeech(phrase).split(' ').filter(Boolean);
   let best = null;
   for (const [id, keys] of Object.entries(VOICE_KEYS)) for (const key of keys) {
-    const k = normSpeech(key);
-    for (let n = 1; n <= 2; n++) for (let i = 0; i + n <= words.length; i++) {
-      const c = words.slice(i, i + n).join(n === 2 ? '' : ' ');
+    const k = normSpeech(key).replace(/ /g, ''), kw = key.split(' ').length;
+    for (let n = 1; n <= 3; n++) for (let i = 0; i + n <= words.length; i++) {
+      const c = words.slice(i, i + n).join('');
       const sc = 1 - lev(c, k) / Math.max(c.length, k.length);
-      if (!best || sc > best.score) best = { id, score: sc };
+      const rank = sc + kw * 0.001;               // при равенстве — длинное заклинание («Протего Максима», а не «Протего»)
+      if (!best || rank > best.rank) best = { id, score: sc, rank };
     }
   }
   return best && best.score >= 0.75 ? best : null;
