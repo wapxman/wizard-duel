@@ -1,10 +1,10 @@
-// Правила дуэли v0.2 — общие для сервера (Node) и клиента (тренировка с ботом).
+﻿// Правила дуэли v0.2 — общие для сервера (Node) и клиента (тренировка с ботом).
 // 15 заклинаний + отдых. Состояния: щит, горение, заморозка, слабость, обезоруживание, оглушение. Перезарядка сильных чар.
 // Комбо: огонь (Инсендио, Конфринго, Бомбарда) по замороженному — «Раскол» +10 урона и заморозка снимается.
 (function (root) {
   'use strict';
   const R = {
-    hp: 100, mp: 100, regen: 15, restBonus: 25, turnTime: 12, matchTime: 240, secondBonus: 10,
+    hp: 100, mp: 100, regen: 15, restBonus: 25, turnTime: 12, matchTime: 240, secondBonus: 15,
     burnDmg: 6, burnTurns: 3, chillTax: 15, shatter: 10,
   };
   // kind: attack | shield | heal | util | rest; cd — сколько СВОИХ ходов ждать после применения
@@ -31,7 +31,7 @@
 
   function newGame(first) {
     return {
-      players: [0, 1].map(i => fresh(R.mp + (i !== first ? R.secondBonus : 0))),
+      players: [0, 1].map(i => fresh(R.mp - (i === first ? R.secondBonus : 0))),   // первый ходящий начинает с 90 маны
       turn: first, round: 1, moves: 0, over: null, turnLeft: R.turnTime, matchLeft: R.matchTime, seq: 0,
     };
   }
