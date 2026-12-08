@@ -34,7 +34,7 @@ const S = {
   list: localStorage.getItem('duel_list') === '1',
   name: localStorage.getItem('duel_name') || '',
   overShown: false, rematchWant: [false, false], oppLeft: false,
-  said: [null, null], whiteout: 0,
+  said: [null, null], whiteout: 0, talk: [0, 0], listening: false,
 };
 const P = [], FX = [];
 const WAND = [{ x: 640, y: 560 }, { x: 1280, y: 560 }];
@@ -154,8 +154,8 @@ function banner(text, color, sec = 2) { S.banner = { text, color, t: 0, max: sec
 
 function castFx(e) {
   const sp = SP[e.spell], a = e.who, b = 1 - a, id = e.spell;
-  if (a !== S.you) speak(sp.ru + '!', a);
-  S.said[a] = { text: sp.ru + '!', t: 2.2, spell: true };
+  if (a !== S.you && S.mode !== 'online') speak(sp.ru + '!', a);
+  if (S.mode !== 'online') S.said[a] = { text: sp.ru + '!', t: 2.2, spell: true };
   S.pose[a] = { k: 'cast', t: 0.8 }; updateAnchors();
   FX.push({ type: 'title', text: sp.en, color: sp.color, t: 0, max: 1.4 });
   burst(WAND[a].x, WAND[a].y, sp.color, 34, 6, 0.6, 5, 0, 0);
@@ -247,6 +247,12 @@ function castLocal(id) {
 }
 
 VOICE.muteUntil = 0;
+LIVE.onClip = pcm => {
+  if (S.mode !== 'online' || !S.ws || S.ws.readyState !== 1 || !S.g) return;
+  S.ws.send(JSON.stringify({ t: 'voice', pcm: pcmToB64(pcm) }));
+  S.talk[S.you] = pcm.length / 16000;
+  if (myTurn()) { S.listening = true; S.said[S.you] = { text: '…', t: 3 }; }
+};
 VOICE.onPhrase = (alts, final) => {
   if (S.screen !== 'duel' || !S.g || S.g.over) return;
   if (performance.now() < VOICE.muteUntil) return;
@@ -290,7 +296,14 @@ function connect(after) {
     else if (d.t === 'start') { startDuelScreen(); banner(d.first === S.you ? 'Жребий: вы ходите первым!' : 'Жребий: первым ходит соперник', '#ffe08a', 2.2); }
     else if (d.t === 'state') { S.g = d.g; S.names = d.names; }
     else if (d.t === 'ev') showEvents(d.ev);
-    else if (d.t === 'said') { S.said[d.who] = { text: String(d.text).slice(0, 40), t: 2.8 }; }
+    else if (d.t === 'said') { S.said[d.who] = { text: String(d.text).slice(0, 40), t: 2.8 }; if (d.who === S.you) S.listening = false; }
+    else if (d.t === 'voice') {
+      const a = audio(); if (!a) return;
+      const dur = playVoice(a, MASTER, d.pcm);
+      LIVE.muteUntil = performance.now() + dur * 1000 + 350;          // свой микрофон не ловит голос соперника из динамика
+      S.talk[d.who] = dur + 0.2;
+    }
+    else if (d.t === 'notSpell') { if (myTurn()) banner(d.text ? `Не заклинание: «${String(d.text).slice(0, 30)}»` : 'Не расслышала — повторите', '#c9c9c9', 1.8); }
     else if (d.t === 'error') { S.err = d.msg; renderUI(); }
     else if (d.t === 'rematchWant') { S.rematchWant[d.who] = true; renderUI(); }
     else if (d.t === 'opponentLeft') { S.oppLeft = true; banner('Соперник отключился…', '#ff8a8a', 4); }
@@ -301,7 +314,9 @@ function connect(after) {
 function startDuelScreen() {
   S.screen = 'duel'; S.overShown = false; S.rematchWant = [false, false]; S.oppLeft = false; S.castLock = -1;
   S.pose = [{ k: 'idle', t: 0 }, { k: 'idle', t: 0 }]; S.flash = [0, 0]; S.said = [null, null]; P.length = 0; FX.length = 0;
-  UI.innerHTML = ''; startVoice();
+  UI.innerHTML = ''; S.talk = [0, 0]; S.listening = false;
+  if (S.mode === 'online') { try { window.Voice && window.Voice.stop(); } catch (e) {} LIVE.start().then(okk => { if (!okk) banner('Разрешите микрофон для игры голосом', '#ff8a8a', 3); }); }
+  else startVoice();
 }
 function startBot() {
   S.mode = 'bot'; S.you = 0; S.names = [S.name || 'Вы', 'Бот-дуэлянт'];
@@ -309,7 +324,7 @@ function startBot() {
   banner(S.g.turn === 0 ? 'Жребий: вы ходите первым!' : 'Жребий: первым ходит бот', '#ffe08a', 2.2);
 }
 function toMenu() {
-  wasMine = null; try { window.Voice && window.Voice.stop(); } catch (e) {}
+  wasMine = null; try { window.Voice && window.Voice.stop(); } catch (e) {} LIVE.stop();
   if (S.ws && S.mode === 'online') { try { S.ws.send(JSON.stringify({ t: 'leave' })); S.ws.close(); } catch (e) {} }
   S.screen = 'menu'; S.mode = null; S.g = null; S.err = ''; renderUI();
 }
@@ -429,7 +444,7 @@ function frame(now) {
 // на Android микрофон работает только на своём ходу и не во время озвучки соперника
 let wasMine = null;
 function micByTurn() {
-  if (!window.Voice || S.screen !== 'duel') return;
+  if (!window.Voice || S.screen !== 'duel' || S.mode === 'online') return;
   const want = myTurn() && performance.now() > VOICE.muteUntil;
   if (want !== wasMine) { wasMine = want; try { want ? window.Voice.start() : window.Voice.stop(); } catch (e) {} }
 }
@@ -440,7 +455,7 @@ function update(dt) {
   if (S.mode === 'online' && S.g && !S.g.over) { S.g.turnLeft = Math.max(0, S.g.turnLeft - dt); S.g.matchLeft = Math.max(0, S.g.matchLeft - dt); }
   botUpdate(dt);
   for (const p of S.pose) if (p.t > 0) { p.t -= dt; if (p.t <= 0) p.k = 'idle'; }
-  for (const i of [0, 1]) { S.flash[i] = Math.max(0, S.flash[i] - dt); if (S.said[i]) { S.said[i].t -= dt; if (S.said[i].t <= 0) S.said[i] = null; } }
+  for (const i of [0, 1]) { S.flash[i] = Math.max(0, S.flash[i] - dt); S.talk[i] = Math.max(0, (S.talk[i] || 0) - dt); if (S.said[i]) { S.said[i].t -= dt; if (S.said[i].t <= 0) S.said[i] = null; } }
   S.shake = Math.max(0, S.shake - dt * 60); S.whiteout = Math.max(0, S.whiteout - dt);
   if (S.banner) { S.banner.t += dt; if (S.banner.t > S.banner.max) S.banner = null; }
   if (VOICE.heardT > 0) VOICE.heardT -= dt;
@@ -589,6 +604,12 @@ function drawParticles() {
 }
 
 function drawBubble(side) {
+  if (S.talk[side] > 0) {                                   // голос звучит: волна над магом
+    const x = BODY[side].x, y = 190;
+    ctx.save(); ctx.fillStyle = side ? '#5dff9a' : '#ffb347';
+    for (let i = 0; i < 9; i++) { const hh = 10 + Math.abs(Math.sin(T * 14 + i * 0.9)) * 40; rr(x - 90 + i * 20, y - hh / 2, 10, hh, 5); ctx.fill(); }
+    ctx.font = '30px Georgia'; ctx.textAlign = 'center'; ctx.fillText(side === S.you ? '🎙' : '🔊', x - 130, y + 10); ctx.restore();
+  }
   const s = S.said[side]; if (!s) return;
   const x = BODY[side].x, y = 268, a = Math.min(1, s.t * 2);
   ctx.save(); ctx.globalAlpha = a; ctx.font = (s.spell ? 'bold ' : 'italic ') + '34px Georgia, serif'; ctx.textAlign = 'center';
@@ -730,14 +751,15 @@ function drawHUD(g) {
   }
   // микрофон
   const mx = W - 140, my = H - 140;
-  const pulse = VOICE.listening ? 1 + VOICE.level * 0.35 + Math.sin(T * 4) * 0.04 : 1;
+  const micOn = S.mode === 'online' ? LIVE.on : VOICE.listening, micLvl = S.mode === 'online' ? LIVE.level : VOICE.level;
+  const pulse = micOn ? 1 + micLvl * 0.35 + Math.sin(T * 4) * 0.04 : 1;
   ctx.save(); ctx.translate(mx, my); ctx.scale(pulse, pulse);
   const gr = ctx.createRadialGradient(0, 0, 10, 0, 0, 80); gr.addColorStop(0, myTurn() ? '#ffcf6a' : '#6a5a8a'); gr.addColorStop(1, myTurn() ? '#8a4f10' : '#2a1f40');
   ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, 78, 0, 7); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = '#ffe08a'; ctx.stroke();
   ctx.fillStyle = '#fff'; rr(-16, -42, 32, 56, 16); ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 30, 0.1, Math.PI - 0.1); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(0, 30); ctx.lineTo(0, 46); ctx.stroke(); ctx.restore();
-  if (VOICE.listening) for (let i = 0; i < 5; i++) { const hh = 14 + Math.abs(Math.sin(T * 8 + i)) * 40 * (0.3 + VOICE.level); ctx.fillStyle = '#ffe08a'; rr(mx - 170 - i * 22, my - hh / 2, 10, hh, 5); ctx.fill(); }
-  BTN.mic = { x: mx - 80, y: my - 80, w: 160, h: 160, on: () => startVoice() };
+  if (micOn) for (let i = 0; i < 5; i++) { const hh = 14 + Math.abs(Math.sin(T * 8 + i)) * 40 * (0.3 + micLvl); ctx.fillStyle = '#ffe08a'; rr(mx - 170 - i * 22, my - hh / 2, 10, hh, 5); ctx.fill(); }
+  BTN.mic = { x: mx - 80, y: my - 80, w: 160, h: 160, on: () => { if (S.mode === 'online') LIVE.start(); else startVoice(); } };
   // меню и книга
   rr(30, H - 110, 80, 80, 40); ctx.fillStyle = 'rgba(20,10,36,.8)'; ctx.fill(); ctx.strokeStyle = '#c9a04a'; ctx.lineWidth = 3; ctx.stroke();
   ctx.fillStyle = '#ffe08a'; ctx.font = 'bold 44px Georgia'; ctx.textAlign = 'center'; ctx.fillText('≡', 70, H - 55);

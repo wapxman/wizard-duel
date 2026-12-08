@@ -1,4 +1,5 @@
 'use strict';
+if (typeof window === 'undefined') global.window = {};   // в Node (сервер) нужен только разбор фраз
 // Голос: Android (мост window.Voice → window.onSpeech) или браузер (Web Speech API). Нечёткое сравнение ru/lat.
 const VOICE_KEYS = {
   diffindo: ['diffindo', 'difindo'], reducto: ['reducto'], confringo: ['confringo'], bombarda: ['bombarda'],
@@ -38,7 +39,26 @@ function matchSpell(phrase) {
   return best && best.score >= 0.75 ? best : null;
 }
 
-const VOICE = { onPhrase: null, listening: false, level: 0, heard: '', heardT: 0 };
+// для распознанной фразы (Whisper): первое по порядку заклинание — модель иногда дописывает лишнее из подсказки
+function matchSpellFirst(phrase) {
+  const words = normSpeech(phrase).split(' ').filter(Boolean);
+  for (let i = 0; i < words.length; i++) {
+    let best = null;
+    for (const [id, keys] of Object.entries(VOICE_KEYS)) for (const key of keys) {
+      const k = normSpeech(key).replace(/ /g, ''), kw = key.split(' ').length;
+      for (let n = 1; n <= 3 && i + n <= words.length; n++) {
+        const c = words.slice(i, i + n).join('');
+        const sc = 1 - lev(c, k) / Math.max(c.length, k.length), rank = sc + kw * 0.001;
+        if (sc >= 0.75 && (!best || rank > best.rank)) best = { id, score: sc, rank };
+      }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+if (typeof module !== 'undefined' && module.exports) { module.exports = { matchSpell, matchSpellFirst, normSpeech }; }
+
+var VOICE = { onPhrase: null, listening: false, level: 0, heard: '', heardT: 0 };
 window.onSpeech = (list, final) => {
   const arr = Array.isArray(list) ? list : [String(list)];
   VOICE.heard = arr[0] || ''; VOICE.heardT = 2.5;
