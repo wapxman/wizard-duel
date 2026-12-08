@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Дуэль магов</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none;
+    font-family: Georgia, 'Times New Roman', serif; color: #f6ead0; }
+  canvas { position: absolute; left: 0; top: 0; }
+  #ui { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .panel { pointer-events: auto; background: linear-gradient(180deg, rgba(30,18,50,.92), rgba(14,8,26,.94)); border: 2px solid #c9a04a;
+    border-radius: 22px; padding: 2.4vh 30px; min-width: 340px; max-width: 86vw; max-height: 94vh; overflow: auto; box-sizing: border-box; box-shadow: 0 0 40px rgba(201,160,74,.35), inset 0 0 30px rgba(120,60,200,.25);
+    text-align: center; }
+  .title { font-size: clamp(24px, min(6vw, 8vh), 64px); font-weight: bold; letter-spacing: .06em; color: #ffe08a;
+    text-shadow: 0 0 18px #ff9d2e, 0 0 40px #b05cff; margin: 0 0 6px; }
+  .sub { opacity: .85; margin: 0 0 1.4vh; font-size: clamp(12px, min(2vw, 3.4vh), 20px); }
+  .btn { display: block; width: 100%; margin: 1vh 0; padding: 1.3vh 16px; font: inherit; font-size: clamp(13px, min(2.4vw, 4vh), 24px);
+    color: #fff; border: 2px solid #c9a04a; border-radius: 16px; cursor: pointer;
+    background: linear-gradient(180deg, #7a2a9a, #3a1460); box-shadow: 0 4px 0 #21093a, 0 0 18px rgba(180,90,255,.35); }
+  .btn.gold { background: linear-gradient(180deg, #e0a634, #8a4f10); box-shadow: 0 4px 0 #4a2606, 0 0 18px rgba(255,180,60,.45); }
+  .btn.ghost { background: rgba(255,255,255,.06); }
+  .btn:active { transform: translateY(2px); }
+  input { width: 100%; box-sizing: border-box; font: inherit; font-size: clamp(13px, min(2.6vw, 4vh), 26px); padding: 1.1vh 14px; border-radius: 14px;
+    border: 2px solid #c9a04a; background: rgba(0,0,0,.45); color: #fff; text-align: center; margin: 6px 0; }
+  .code { font-size: clamp(40px, min(10vw, 18vh), 110px); letter-spacing: .2em; color: #ffe08a; text-shadow: 0 0 24px #ffae3a; margin: 6px 0; }
+  .row { display: flex; gap: 12px; align-items: center; } .row .btn { flex: 1; } .row input { flex: 1; }
+  .book { text-align: left; } .book .sp { display: flex; align-items: center; gap: 14px; margin: 8px 0; }
+  .book img { width: 64px; height: 64px; } .book b { font-size: 22px; } .book small { opacity: .8; display: block; }
+  .hint { font-size: 15px; opacity: .75; margin-top: 8px; }
+  .err { color: #ff8a8a; min-height: 22px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui"></div>
+<script>window.SERVER_URL = 'wss://win-cveqto2is7r.tail6ca038.ts.net:8443';</script>
+<script src="meta.js"></script>
+<script src="rules.js"></script>
+<script src="voice.js"></script>
+<script src="livevoice.js"></script>
+<script src="duel.js"></script>
+</body>
+</html>

@@ -3,11 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Дуэль магов</title>
+<title>Дуэль магов 3D</title>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none;
     font-family: Georgia, 'Times New Roman', serif; color: #f6ead0; }
   canvas { position: absolute; left: 0; top: 0; }
+  #g3 { z-index: 0; } #c { z-index: 1; } #ui { z-index: 2; }
   #ui { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
   .panel { pointer-events: auto; background: linear-gradient(180deg, rgba(30,18,50,.92), rgba(14,8,26,.94)); border: 2px solid #c9a04a;
     border-radius: 22px; padding: 2.4vh 30px; min-width: 340px; max-width: 86vw; max-height: 94vh; overflow: auto; box-sizing: border-box; box-shadow: 0 0 40px rgba(201,160,74,.35), inset 0 0 30px rgba(120,60,200,.25);
@@ -29,9 +31,21 @@
   .book img { width: 64px; height: 64px; } .book b { font-size: 22px; } .book small { opacity: .8; display: block; }
   .hint { font-size: 15px; opacity: .75; margin-top: 8px; }
   .err { color: #ff8a8a; min-height: 22px; }
+  #ui.side { justify-content: flex-end; padding-right: 3vw; box-sizing: border-box; }
+  #ui.side .panel { max-width: 46vw; min-width: 300px; padding: 1.6vh 22px; }
+  #ui.low { align-items: flex-end; padding-bottom: 4vh; box-sizing: border-box; }
+  .heroes { display: flex; gap: 8px; justify-content: center; margin: .6vh 0; }
+  .hero { flex: 1; max-width: 92px; cursor: pointer; border: 3px solid rgba(255,255,255,.15); border-radius: 14px; padding: 3px; background: rgba(0,0,0,.35); transition: transform .15s; }
+  .hero img, .hero .ph { width: 100%; aspect-ratio: 1; border-radius: 10px; display: block; object-fit: cover; }
+  .hero .ph { display: flex; align-items: center; justify-content: center; font-size: 30px; color: var(--hc); }
+  .hero span { display: block; font-size: clamp(10px, min(1.6vw, 2.6vh), 15px); margin-top: 2px; }
+  .hero.on { border-color: var(--hc); box-shadow: 0 0 16px var(--hc); transform: translateY(-3px); }
+  .hname { font-size: clamp(14px, min(2.2vw, 3.6vh), 22px); font-weight: bold; } .hname i { font-weight: normal; opacity: .85; }
+  .habout { font-size: clamp(11px, min(1.7vw, 2.8vh), 16px); opacity: .8; margin-bottom: .6vh; }
 </style>
 </head>
 <body>
+<canvas id="g3"></canvas>
 <canvas id="c"></canvas>
 <div id="ui"></div>
 <script>window.SERVER_URL = 'wss://win-cveqto2is7r.tail6ca038.ts.net:8443';</script>
@@ -40,5 +54,6 @@
 <script src="voice.js"></script>
 <script src="livevoice.js"></script>
 <script src="duel.js"></script>
+<script type="module" src="scene3d.js"></script>
 </body>
 </html>
