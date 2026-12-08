@@ -549,7 +549,7 @@ function loop(now) {
     ambient(dt); stepBolts(dt, T); stepParticles(dt); updateCamera(dt, T);
     if (Q.high) composer.render(dt); else renderer.render(scene, camera);
     // авто-экономия: если долго меньше ~28 кадров/с — выключаем свечение и тени
-    Q.acc += dt; Q.n++;
+    Q.acc += Math.min(1, (now - (Q.lastNow || now)) / 1000); Q.lastNow = now; Q.n++;
     if (Q.acc > 2.5) { const fps = Q.n / Q.acc; Q.fps = fps; Q.acc = 0; Q.n = 0; if (fps < 40 && Q.high && Q.auto && T > 6) { S3.setQuality(false); Q.auto = true; console.log('quality low, fps', fps.toFixed(1)); } }
   } catch (e) { console.log('3d', e && e.stack); }
 }
